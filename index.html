@@ -242,7 +242,7 @@ const TEACHER_DEFAULT=['柏俣　晶子','合津　芳'];
 const st=(name,state)=>({name,grade:'',cls:'',role:'',state:state||'',bold:false,pair:false});
 const mk=(name,grade,cls,state,role)=>Object.assign(st(name,state),{grade,cls,role:role||''});
 // 名簿（学年・クラスは名簿の写真から。並びは写真の順）
-const ROSTER=[];  /* 公開用：生徒名は入っていません。「名簿編集」で入力するか、保存データ（.json）を読み込みます */
+const ROSTER=[];  /* 公開用：生徒名は入っていません。「名簿編集」で入力するか、保存データ（.json）／同期で読み込みます */
 function defRows(k){
   const tn=k==='tournament';
   const on=tn?['gather','practice','meeting','opening','start','leave']:['gather','start','leave'];
@@ -910,60 +910,84 @@ async function takeover(){
     if(confirm('他の端末から送られた作成途中の内容を開きます。いまの内容は置き換わります。よろしいですか？')){localStorage.setItem(KEY,JSON.stringify(o));location.reload()}}
   catch(e){}})();
 
-/* ---------- クラウド自動同期（Firebase Realtime Database・REST） ---------- */
+/* ---------- クラウド自動同期（端末内で暗号化してから保存） ---------- */
 const _re0=renderEditor;renderEditor=function(){_re0.apply(this,arguments);if(typeof syRender==='function')syRender()};
 const SKEY='enseiSync';
-let SY={url:'',code:'',on:false,lastT:0};
+let SY={url:'',code:'',pw:'',on:false,lastT:0};
 try{SY=Object.assign(SY,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
-let syTimer=null,syBusy=false,syDirtyFlag=false;
+let syTimer=null,syBusy=false,syDirtyFlag=false,_key=null,_keyId='';
 const syStore=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
 const syUrl=()=>SY.url.replace(/\/+$/,'')+'/plans/'+encodeURIComponent(SY.code)+'.json';
 function syShow(t,cls){const e=$('#syncst');if(!e)return;e.style.display=SY.on?'':'none';e.textContent=t;e.dataset.c=cls||''}
 function newCode(){const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')}
+const b64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function getKey(){
+  const id=SY.pw+'|'+SY.code;if(_key&&_keyId===id)return _key;
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(SY.pw),'PBKDF2',false,['deriveKey']);
+  _key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('ensei:'+SY.code),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  _keyId=id;return _key}
+async function encState(){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await getKey(),new TextEncoder().encode(JSON.stringify(S)));
+  return{v:2,iv:b64(iv),c:b64(new Uint8Array(c))}}
+async function decState(j){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv)},await getKey(),unb64(j.c));return JSON.parse(new TextDecoder().decode(p))}
 window.syncDirty=function(){if(!SY.on||window._syApplying)return;syDirtyFlag=true;syShow('☁ 保存待ち','w');clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)};
 async function syPush(){
-  if(!SY.on||syBusy)return;syBusy=true;
-  try{const t=Date.now();
-    const r=await fetch(syUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t,d:S})});
-    if(!r.ok)throw new Error(r.status);SY.lastT=t;syStore();syDirtyFlag=false;syShow('☁ 同期済み','ok')}
+  if(!SY.on||syBusy)return;
+  if(!SY.pw){syShow('☁ 暗号パスワード未設定','ng');return}
+  syBusy=true;
+  try{const t=Date.now();const body=Object.assign({t},await encState());
+    const r=await fetch(syUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error(r.status);SY.lastT=t;syStore();syDirtyFlag=false;syShow('☁ 同期済み（暗号化）','ok')}
   catch(e){syShow('☁ 未送信（通信不可）','ng');clearTimeout(syTimer);syTimer=setTimeout(syPush,15000)}
   syBusy=false}
 async function syPull(force){
   if(!SY.on||syBusy||(syDirtyFlag&&!force))return;
+  if(!SY.pw){syShow('☁ 暗号パスワード未設定','ng');return}
   try{const r=await fetch(syUrl());if(!r.ok)throw new Error(r.status);const j=await r.json();
-    if(!j||!j.d){if(force)await syPush();return}
+    if(!j||(!j.c&&!j.d)){if(force)await syPush();return}
     if(j.t>SY.lastT||force){
-      window._syApplying=true;S=j.d;SY.lastT=j.t;syStore();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+      let st;
+      if(j.c){try{st=await decState(j)}catch(e){syShow('☁ パスワードが違います','ng');if(force)alert('暗号パスワードが違います。「🔑 パスワードを入れ直す」で、最初に決めたパスワードを入れてください');return}}
+      else st=j.d;
+      window._syApplying=true;S=st;SY.lastT=j.t;syStore();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
       renderEditor();renderSheet();window._syApplying=false}
-    syShow('☁ 同期済み','ok')}
+    syShow('☁ 同期済み（暗号化）','ok')}
   catch(e){syShow('☁ オフライン','ng')}}
 function syRender(){
   const b=$('#syncbox');if(!b)return;
   b.innerHTML=SY.on
-   ?`<div class="hint">同期：ON　合言葉 <b>${esc(SY.code)}</b></div>
-     <div class="chips"><button class="chip" data-a="syLink">📤 他の端末の設定リンクを送る</button><button class="chip" data-a="syNow">今すぐ同期</button><button class="chip" data-a="syOff">同期をやめる</button></div>`
-   :`<div class="hint">はじめに1回だけ設定します。「保存先のURL」は、セットアップ手順で作ったものを貼り付けます。</div>
-     <input type="text" id="syurl" placeholder="https://〇〇-default-rtdb.firebaseio.com" value="${esc(SY.url)}">
-     <div class="chips"><button class="chip" data-a="syOn">☁ 同期をはじめる（新しい合言葉）</button><button class="chip" data-a="syJoin">合言葉で参加する</button></div>`;
+   ?`<div class="hint">同期：ON（内容は暗号化して保存）<br>同期コード <b>${esc(SY.code)}</b></div>
+     <div class="chips"><button class="chip" data-a="syLink">📤 他の端末の設定リンクを送る</button><button class="chip" data-a="syNow">今すぐ同期</button><button class="chip" data-a="syPw">🔑 パスワードを入れ直す</button><button class="chip" data-a="syOff">同期をやめる</button></div>`
+   :`<div class="hint">はじめに1回だけ設定します。「保存先のURL」は、セットアップ手順で作ったものです。<br>「暗号パスワード」は、保存する内容を暗号にする鍵です。この端末にだけ保存され、サーバーには送られません。<b>忘れると復元できません。</b>他の端末でも同じものを入れます。</div>
+     <input type="text" id="syurl" placeholder="保存先のURL　https://〇〇-default-rtdb.firebaseio.com" value="${esc(SY.url)}">
+     <input type="password" id="syph" placeholder="暗号パスワード（6文字以上）" autocomplete="off" style="margin-top:6px">
+     <div class="chips"><button class="chip" data-a="syOn">☁ 同期をはじめる（新しく作る）</button><button class="chip" data-a="syJoin">同期コードで参加する</button></div>`;
   syShow(SY.on?'☁ 同期済み':'',SY.on?'ok':'')}
+function syReadForm(){
+  const u=($('#syurl')?$('#syurl').value:'').trim(),pw=($('#syph')?$('#syph').value:'');
+  if(!/^https?:\/\/.+/.test(u)){alert('保存先のURLを入れてください');return null}
+  if(pw.length<6){alert('暗号パスワードは6文字以上で入れてください');return null}
+  return{u:u.replace(/\/+$/,''),pw}}
 async function syOn(){
-  const u=($('#syurl').value||'').trim();if(!/^https?:\/\/.+/.test(u)){alert('保存先のURLを入れてください');return}
-  SY.url=u.replace(/\/+$/,'');SY.code=newCode();SY.on=true;SY.lastT=0;syStore();syRender();await syPush()}
+  const f=syReadForm();if(!f)return;
+  SY.url=f.u;SY.pw=f.pw;SY.code=newCode();SY.on=true;SY.lastT=0;_key=null;syStore();syRender();await syPush()}
 async function syJoin(){
-  const u=($('#syurl')?$('#syurl').value:'').trim();if(!/^https?:\/\/.+/.test(u)){alert('先に保存先のURLを入れてください');return}
-  const c=(prompt('合言葉を入力してください（他の端末の画面に出ています）')||'').trim();if(!c)return;
-  SY.url=u.replace(/\/+$/,'');SY.code=c;SY.on=true;SY.lastT=0;syStore();syRender();
-  if(confirm('保存されている内容で、いまの内容を置き換えます。よろしいですか？'))await syPull(true);else{SY.on=false;syStore();syRender()}}
+  const f=syReadForm();if(!f)return;
+  const c=(prompt('同期コードを入力してください（他の端末の画面に出ています）')||'').trim();if(!c)return;
+  if(!confirm('保存されている内容で、いまの内容を置き換えます。よろしいですか？'))return;
+  SY.url=f.u;SY.pw=f.pw;SY.code=c;SY.on=true;SY.lastT=0;_key=null;syStore();syRender();await syPull(true)}
 async function syLink(){
   const web=/^https?:/.test(location.protocol);
   const code='s1:'+btoa(unescape(encodeURIComponent(SY.url+'|'+SY.code))).replace(/=+$/,'');
   const text=web?location.href.split('#')[0]+'#'+code:code;
   if(navigator.share){try{await navigator.share({title:'引率計画プリント（同期設定）',text});return}catch(e){if(e&&e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);alert('コピーしました。自分宛てに送り、別の端末で開く（または「送られた内容を取り込む」に貼り付け）と、同期が始まります。')}catch(e){prompt('これをコピーして別の端末へ',text)}}
+  try{await navigator.clipboard.writeText(text);alert('コピーしました。自分宛てに送り、別の端末で開く（または「送られた内容を取り込む」に貼り付け）と、同期の設定が始まります。\n暗号パスワードは、その端末で入力します（リンクには入っていません）。')}catch(e){prompt('これをコピーして別の端末へ',text)}}
 function syApplyCode(v){
   const m=String(v).match(/s1:([A-Za-z0-9+\/]+)/);if(!m)return false;
   try{const [u,c]=decodeURIComponent(escape(atob(m[1]))).split('|');if(!u||!c)return false;
-    SY.url=u;SY.code=c;SY.on=true;SY.lastT=0;syStore();syRender();syPull(true);return true}catch(e){return false}}
+    const pw=prompt('暗号パスワードを入力してください（最初に決めたもの）');if(!pw){return true}
+    SY.url=u;SY.code=c;SY.pw=pw;SY.on=true;SY.lastT=0;_key=null;syStore();syRender();syPull(true);return true}catch(e){return false}}
 (function(){
   const h=location.hash;if(/^#s1:/.test(h)){history.replaceState(null,'',location.pathname+location.search);
     if(confirm('同期を始めます。いまの内容は、保存されている内容で置き換わります。よろしいですか？'))syApplyCode(h.slice(1))}
@@ -972,7 +996,8 @@ function syApplyCode(v){
 })();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a^=sy]');if(!b)return;const a=b.dataset.a;
   if(a==='syOn')syOn();else if(a==='syJoin')syJoin();else if(a==='syLink')syLink();else if(a==='syNow')(syDirtyFlag?syPush():syPull(true));
-  else if(a==='syOff'){if(confirm('この端末の同期をやめます（保存された内容は残ります）。')){SY.on=false;syStore();syRender()}}});
+  else if(a==='syPw'){const pw=prompt('暗号パスワードを入力してください');if(pw){SY.pw=pw;_key=null;syStore();syPull(true)}}
+  else if(a==='syOff'){if(confirm('この端末の同期をやめます（保存された内容は残ります）。')){SY.on=false;SY.pw='';syStore();syRender()}}});
 
 /* ---------- PDFファイルの作成（アプリ内で作成→共有メニューで保存先アプリを選ぶ） ---------- */
 async function buildPdf(){
