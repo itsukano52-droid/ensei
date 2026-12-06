@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>引率計画プリント作成</title>
-<style id="pageStyle">@page{size:A4;margin:18mm}</style>
+<style id="pageStyle">@page{size:A4;margin:15mm}</style>
 <style>
-:root{--hh:56px;--fs:11pt;--lh:1.6;--mg:18mm;--ff:"MS Mincho","ＭＳ 明朝","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
+:root{--hh:56px;--fs:11pt;--lh:1.6;--mg:15mm;--ff:"MS Mincho","ＭＳ 明朝","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,.chip,.vchk,summary,select,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -113,7 +113,7 @@ h1.title{margin:calc(var(--lh)*var(--fs)) 0;text-align:center;font-size:1.2em;fo
 .cons .ln{margin:.5em 0}
 b{font-weight:800}
 @media print{
-  body{background:#fff}
+  html,body{background:#fff;height:auto!important;overflow:visible!important}
   header.top,.editor{display:none!important}
   main{display:block;padding:0;height:auto}
   .pv{position:static!important;width:auto!important;height:auto;overflow:visible}
@@ -131,7 +131,7 @@ b{font-weight:800}
   <span class="status" id="status">-</span><span class="status" id="syncst" style="display:none"></span>
   <span class="tabs"><button class="t1" data-tab="in">入力</button><button class="t2" data-tab="pv">プレビュー</button></span>
   <span class="sp"></span>
-  <span class="actions"><button id="bFit">1枚に自動調整</button><button id="bWord">Word保存</button><button id="bPrint" class="pri">🖨 印刷/PDF</button></span>
+  <span class="actions"><button id="bWord">Word保存</button><button id="bPrint" class="pri">🖨 印刷</button></span>
 </header>
 <main>
   <div class="editor" id="editor"></div>
@@ -242,7 +242,7 @@ const TEACHER_DEFAULT=['柏俣　晶子','合津　芳'];
 const st=(name,state)=>({name,grade:'',cls:'',role:'',state:state||'',bold:false,pair:false});
 const mk=(name,grade,cls,state,role)=>Object.assign(st(name,state),{grade,cls,role:role||''});
 // 名簿（学年・クラスは名簿の写真から。並びは写真の順）
-const ROSTER=[];  /* 公開用：生徒名は入っていません。「名簿編集」で入力するか、保存データ（.json）／同期で読み込みます */
+const ROSTER=[];
 function defRows(k){
   const tn=k==='tournament';
   const on=tn?['gather','practice','meeting','opening','start','leave']:['gather','start','leave'];
@@ -262,42 +262,29 @@ function newDoc(k){
     fee:{source:'pta',mode:'tbd',person:500,teamOn:true,teamPrice:1000,teamCount:1,pairOn:true,pairPrice:500,pairCount:'',ptaPay:false},
     gear:defGear(),gearOther:true,gearExtra:'',
     notes:defNotes(k),noteExtra:'',
-    greet:false,consent:false,v4:1,v5:1,oppSel:[]
+    greet:false,consent:false,oppSel:[]
   };
 }
 function freshState(){
   const d=newDoc('practice');
-  d.cfg={to:'男子ソフトテニス部保護者様',org:'泉中学校男子ソフトテニス部',count:true,fs:11,lh:1.6,margin:18,font:'mincho'};
+  d.cfg={to:'男子ソフトテニス部保護者様',org:'泉中学校男子ソフトテニス部',count:true,font:'mincho'};
   d.students=clone(ROSTER);
   d.teachers=clone(TEACHER_DEFAULT);
-  d.sign=TEACHER_DEFAULT.slice();d.escort=['合津　芳'];d.v4=1;d.v5=1;
+  d.sign=TEACHER_DEFAULT.slice();d.escort=['合津　芳'];
   d.fw=true;d.venues=clone(VENUES);d.opponents=[];
   return d;
 }
-function fillSample(){
-  const keep={cfg:S.cfg,students:S.students,teachers:S.teachers,fw:S.fw,venues:S.venues,opponents:S.opponents};
-  S=Object.assign(newDoc('practice'),keep);
-  S.suffix='引率計画';S.sign=S.teachers.slice(0,2);S.escort=[S.teachers[1]||S.teachers[0]];
-  S.distDate='2026-12-04';S.dates=['2026-12-12'];S.rain=true;
-  S.venue={name:'平テニスコート',zip:'',addr:VENUES[0].addr,src:'平テニスコート',show:true};
-  S.contentPicks=['他校による練習試合'];
-  const set=(id,o)=>Object.assign(S.times.find(r=>r.id===id),o);
-  set('gather',{time:'08:30'});set('start',{time:'09:00'});set('leave',{time:'16:00'});
-  S.transport='保護者による送迎';
-  S.fee.source='pta';S.fee.mode='person';S.fee.person=500;
-}
 const KEY='enseiPlanV3';
 try{const r=localStorage.getItem(KEY);S=r?JSON.parse(r):freshState()}catch(e){S=freshState()}
-if(!S.venues)S.venues=clone(VENUES);
-(function fillAddr(){const old={'あづま総合運動公園テニスコート':'あづま総合運動公園テニスコート'};
+function normalize(){
+  if(!S.cfg)S.cfg={};S.cfg=Object.assign({to:'男子ソフトテニス部保護者様',org:'泉中学校男子ソフトテニス部',count:true,font:'mincho'},S.cfg);
+  if(!S.venues)S.venues=clone(VENUES);
   S.venues.forEach(x=>{const d=VENUES.find(v=>v.name===x.name);if(d&&!x.addr&&d.addr){x.addr=d.addr;x.zip=x.zip||d.zip||''}});
-  const v=S.venue;if(v&&v.name&&!v.addr){const d=VENUES.find(q=>q.name===v.name);if(d&&d.addr){v.addr=d.addr;v.zip=v.zip||d.zip||'';v.src=v.name}}})();
-if(!S.opponents)S.opponents=[];if(!S.oppSel)S.oppSel=[];
-if(!S.v5){S.v5=1;S.students.forEach(x=>{const k=ROSTER.find(r=>r.name.replace(/\s/g,'')===x.name.replace(/\s/g,''));
-  if(k&&x.grade===undefined){x.grade=k.grade;x.cls=k.cls}if(x.grade===undefined){x.grade='';x.cls=''}x.role=x.role||'';x.pair=false;x.bold=false});
-  if(!S.students.some(x=>x.role))S.students.forEach(x=>{const k=ROSTER.find(r=>r.name.replace(/\s/g,'')===x.name.replace(/\s/g,''));if(k)x.role=k.role})}
-if(!S.v4){S.v4=1;S.students.forEach(x=>x.bold=false);const t=S.teachers||[];S.sign=t.filter(n=>/柏俣|合津/.test(n));if(!S.sign.length)S.sign=t.slice(0,1)}
-S.suffix='引率計画';
+  const v=S.venue;if(v&&v.name&&!v.addr){const d=VENUES.find(q=>q.name===v.name);if(d&&d.addr){v.addr=d.addr;v.zip=v.zip||d.zip||'';v.src=v.name}}
+  if(!S.opponents)S.opponents=[];if(!S.oppSel)S.oppSel=[];
+  S.suffix='引率計画';S.fw=true;
+}
+normalize();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.syncDirty)syncDirty()}
 
 /* ---------- 派生値 ---------- */
@@ -437,33 +424,33 @@ function renderSheet(){
       <div class="ln">生徒名　　　　　　　　　　　年　　組　　　　保護者名　　　　　　　　　　　　　印</div></div>`;
   }
   $('#content').innerHTML=h;
-  applyStyle();
+  autoFit();measure();
 }
+const MG=15;                       // 余白(mm)
+const FIT={fs:12,lh:1.6};          // 1枚に収まるよう自動で決まる文字サイズ・行間（画面もWordも同じ値）
 let pages=1;
-function applyStyle(){
-  const r=document.documentElement.style,c=S.cfg;
-  r.setProperty('--fs',c.fs+'pt');r.setProperty('--lh',c.lh);r.setProperty('--ff',FONTS[c.font]||FONTS.mincho);r.setProperty('--mg',c.margin+'mm');
-  $('#pageStyle').textContent=`@page{size:A4;margin:${c.margin}mm}`;
-  measure();
+function setVars(){
+  const r=document.documentElement.style;
+  r.setProperty('--fs',FIT.fs+'pt');r.setProperty('--lh',FIT.lh);r.setProperty('--ff',FONTS[S.cfg.font]||FONTS.mincho);r.setProperty('--mg',MG+'mm');
+  $('#pageStyle').textContent=`@page{size:A4;margin:${MG}mm}`;
+}
+function countPages(){
+  const mm=$('#probe').getBoundingClientRect().width/100,pageH=(297-2*MG)*mm-4*mm;
+  return Math.max(1,Math.ceil(($('#content').offsetHeight-1)/pageH));
+}
+function autoFit(){                // 大きい文字から順に試し、A4 1枚に収まる最初の組み合わせを使う
+  for(let f=12;f>=7;f-=0.25)for(const l of [1.6,1.45,1.3]){FIT.fs=f;FIT.lh=l;setVars();pages=countPages();if(pages===1)return}
 }
 function measure(){
-  document.documentElement.style.setProperty('--hh',document.querySelector('header.top').offsetHeight+'px');
   const mm=$('#probe').getBoundingClientRect().width/100;
-  const sheet=$('#sheet'),content=$('#content');
-  const pageH=(297-2*S.cfg.margin)*mm-4*mm;
-  pages=Math.max(1,Math.ceil((content.offsetHeight-1)/pageH));
-  sheet.querySelectorAll('.brk').forEach(e=>e.remove());
-  for(let k=1;k<pages;k++){const d=document.createElement('div');d.className='brk';d.style.top=(S.cfg.margin*mm+k*(pageH+4*mm))+'px';sheet.appendChild(d)}
-  const avail=$('#pv').clientWidth,w=210*mm,sc=Math.min(1,avail/w)||1;
+  document.documentElement.style.setProperty('--hh',document.querySelector('header.top').offsetHeight+'px');
+  pages=countPages();
+  const sheet=$('#sheet'),avail=$('#pv').clientWidth,w=210*mm,sc=Math.min(1,avail/w)||1;
   $('#scaler').style.transform=`scale(${sc})`;
   const o=$('#scaleOuter');o.style.width=(w*sc)+'px';o.style.height=(sheet.offsetHeight*sc)+'px';
-  const s=$('#status');
-  s.textContent=`${pages}ページ・${S.cfg.fs}pt`+(pages===2?'（裏表）':'');
-  s.className='status'+(pages>2?' ng':'');
-}
-function fit(){
-  for(let f=13;f>=7;f-=0.25){S.cfg.fs=f;applyStyle();if(pages===1)break}
-  renderEditor();save();
+  const e=$('#status');
+  e.textContent=pages>1?'1枚に収まりません（内容を減らしてください）':`A4 1枚・${FIT.fs}pt`;
+  e.className='status'+(pages>1?' ng':'');
 }
 
 /* ---------- 入力画面（タップで選ぶ） ---------- */
@@ -596,20 +583,17 @@ function renderEditor(){
   // 11 オプション
   h+=card('opt',11,'あいさつ文・承諾書',(S.greet?'あいさつ':'')+(S.consent?' 承諾書':''),`
     <div class="chips">${tog('greet',S.greet,'あいさつ文をつける（時候は配付月で自動）')}${tog('consent',S.consent,'参加承諾書（切り取り）をつける')}</div>`);
-  // 12 学校・印刷設定
-  h+=card('print',12,'学校名・印刷設定・データ',c.org,`
+  // 12 学校・書体・データ
+  h+=card('print',12,'学校名・書体・データ',c.org,`
     <label class="f">宛名</label>${txt('cfg.to',c.to)}
     <label class="f">学校・部名（差出人）</label>${txt('cfg.org',c.org)}
     <label class="f">選手欄の名称</label><div class="chips">${['選　手','参加生徒','参加者'].map(x=>chip('pick','cfg.playerLabel',x,x,(c.playerLabel||'選　手')===x)).join('')}</div>
-    <div class="chips">${tog('fw',S.fw,'数字を全角にする')}</div>
-    <div class="set"><div><label class="f">文字サイズ ${c.fs}pt</label><input type="range" data-p="cfg.fs" min="7" max="16" step="0.25" value="${c.fs}"></div>
-    <div><label class="f">行間 ${c.lh}</label><input type="range" data-p="cfg.lh" min="1.1" max="2.2" step="0.05" value="${c.lh}"></div>
-    <div><label class="f">余白 ${c.margin}mm</label><input type="range" data-p="cfg.margin" min="6" max="25" step="1" value="${c.margin}"></div></div>
     <label class="f">書体</label><div class="chips">${chip('pick','cfg.font','mincho','明朝',c.font==='mincho')}${chip('pick','cfg.font','gothic','ゴシック',c.font==='gothic')}</div>
-    <hr><div class="chips"><button class="chip" data-a="newDoc">新しいプリント</button><button class="chip" data-a="sample">サンプルを入れる</button><button class="chip" data-a="save">保存</button><button class="chip" data-a="load">読込</button></div>
-    <div class="hint" style="margin-top:10px">別の端末で続けるとき：</div><div class="chips"><button class="chip" data-a="handoff">📤 他の端末へ送る</button><button class="chip" data-a="takeover">📥 送られた内容を取り込む</button></div>
-    <hr><div class="lab">☁ 自動で同期（どの端末でも続きから）</div><div id="syncbox"></div>
-    <div class="hint">「新しいプリント」は日付・会場・日程などを空にします（学校名・名簿・教師名は残ります）。</div>`);
+    <div class="hint">文字の大きさ・行間は、A4 1枚に収まるよう自動で決まります。</div>
+    <hr><div class="chips"><button class="chip" data-a="newDoc">新しいプリント</button><button class="chip" data-a="save">ファイルに保存</button><button class="chip" data-a="load">ファイルから読込</button></div>
+    <div class="hint" style="margin-top:10px">「新しいプリント」は日付・会場・日程などを空にします（学校名・名簿・教師名は残ります）。</div>`);
+  // 13 同期
+  h+=card('sync',13,'他の端末と同期（GitHub）',SY.on?'ON':'OFF',syHtml());
   ed.innerHTML=h;ed.scrollTop=sc;
 }
 
@@ -636,7 +620,6 @@ ed.addEventListener('input',e=>{
   setPath(t.dataset.p,v);
   if(t.dataset.wd){const w=wdOf(v);const s=t.parentNode.querySelector('.wd');if(s)s.textContent=w?'（'+w+'）':''}
   if(t.dataset.p==='dates'||t.dataset.p.startsWith('dates.')){if(S.perDay)ensureDayRows()}
-  if(t.type==='range'){const lab=t.parentNode.querySelector('label');if(lab)lab.textContent=lab.textContent.replace(/[\d.]+(?=(pt|mm)?$)/,v)}
   renderSheet();save();
 });
 ed.addEventListener('change',e=>{if(e.target.dataset.p==='venue.name'){const v=S.venue;if(v.src&&v.name!==v.src){v.zip='';v.addr='';v.src=''}renderEditor();renderSheet();save()}});
@@ -679,13 +662,13 @@ ed.addEventListener('click',e=>{
   else if(a==='addTeacher'){const n=$('#newTeacher').value.trim();if(n&&!S.teachers.includes(n))S.teachers.push(n);redo()}
   else if(a==='search')searchVenue(S.venue.name);
   else if(a==='zip2addr')zipToAddr();
-  else if(a==='sample'){if(!confirm('サンプル（練習試合の例）に置き換えます。現在の入力は消えます。'))return;fillSample();redo()}
   else if(a==='newDoc'){if(!confirm('日付・会場・日程などを空にします。よろしいですか？（学校名・名簿・教師名は残ります）'))return;
-    const keep={cfg:S.cfg,students:S.students.map(s=>Object.assign(s,{state:'',pair:false,bold:false})),teachers:S.teachers,fw:S.fw,venues:S.venues,opponents:S.opponents};
+    const keep={cfg:S.cfg,students:S.students.map(s=>Object.assign(s,{state:'',pair:false})),teachers:S.teachers,venues:S.venues,opponents:S.opponents};
     S=Object.assign(newDoc('practice'),keep);S.sign=S.teachers.slice(0,2);S.escort=[];openSet.add('kind');openSet.add('dates');redo()}
   else if(a==='save')saveFile();
-  else if(a==='handoff')handoff();
-  else if(a==='takeover')takeover();
+  else if(a==='syOn')syStart();
+  else if(a==='syNow')syNow();
+  else if(a==='syOff')syStop();
   else if(a==='load')$('#file').click();
 });
 
@@ -766,8 +749,8 @@ function zip(files){
 }
 const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function buildDocx(){
-  const c=S.cfg,fs=c.fs,em=fs*20;                       // 1em = 何twips
-  const mgT=Math.round(c.margin*56.693),W=11906-mgT*2;  // 本文幅(twips)
+  const c=S.cfg,fs=FIT.fs,em=fs*20;                       // 1em = 何twips
+  const mgT=Math.round(MG*56.693),W=11906-mgT*2;  // 本文幅(twips)
   const cv=t=>S.fw?FW(t):t;
   const wrapTxt=(txt,avail,at)=>String(txt).split('\n').map(line=>{const lines=[];let cur='',w=0;
     tokens(line,at).forEach(t=>{const n=[...cv(t)].reduce((a,ch)=>a+(ch.charCodeAt(0)<128?.5:1),0);if(w+n>avail&&cur){lines.push(cur);cur='';w=0}cur+=t;w+=n});
@@ -775,7 +758,7 @@ function buildDocx(){
   const run=(t,b,sz)=>`<w:r><w:rPr>${b?'<w:b/>':''}${sz?`<w:sz w:val="${sz}"/>`:''}</w:rPr><w:t xml:space="preserve">${xe(cv(t))}</w:t></w:r>`;
   const TAB='<w:r><w:tab/></w:r>',BR='<w:r><w:br/></w:r>';
   const runs=(text,b0,sz)=>String(text).split('\n').map((line,i)=>(i?BR:'')+line.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(seg=>/^\*\*.+\*\*$/.test(seg)?run(seg.slice(2,-2),true,sz):run(seg,b0,sz)).join('')).join('');
-  const line=Math.round(em*c.lh);
+  const line=Math.round(em*FIT.lh);
   const para=(inner,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepLines/>':''}${o.bdr||''}${o.tabs?`<w:tabs>${o.tabs.map(t=>`<w:tab w:val="${t[0]}" w:pos="${Math.round(t[1])}"/>`).join('')}</w:tabs>`:''}<w:spacing w:before="${o.before||0}" w:after="${o.after||0}" w:line="${o.line||line}" w:lineRule="exact"/><w:ind w:left="${Math.round(o.left||0)}"${o.hang?` w:hanging="${Math.round(o.hang)}"`:''}${o.first?` w:firstLine="${Math.round(o.first)}"`:''}/>${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${inner}</w:p>`;
   let b='';
   b+=para(run(reiwa(S.distDate)),{jc:'right',after:em*0.4});
@@ -791,7 +774,7 @@ function buildDocx(){
     });
   }
   const ev=evTitle();
-  b+=para(run(ev+(S.suffix?(S.suffix.startsWith('の')?'':'　')+S.suffix:''),true,Math.round(fs*2*1.2)),{jc:'center',before:Math.round(em*c.lh),after:Math.round(em*c.lh),line:Math.round(em*c.lh*1.2)});
+  b+=para(run(ev+(S.suffix?(S.suffix.startsWith('の')?'':'　')+S.suffix:''),true,Math.round(fs*2*1.2)),{jc:'center',before:Math.round(em*FIT.lh),after:Math.round(em*FIT.lh),line:Math.round(em*FIT.lh*1.2)});
   if(S.greet)greetText().forEach(t=>b+=para(runs(wrapTxt(t,Math.floor(W/em)-2),false),{first:em,after:em*0.4}));
   const L1=2.4*em,L2=7.3*em,L3=L2+6.5*em;
   sections().forEach((sec,i)=>{
@@ -810,7 +793,7 @@ function buildDocx(){
     const dd=pd(S.distDate);
     b+=para(run('✂ キリトリ線'),{jc:'center',before:em*1.2,after:em*0.4,bdr:'<w:pBdr><w:top w:val="dashed" w:sz="6" w:space="6" w:color="000000"/></w:pBdr>'});
     const box='<w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="000000"/><w:left w:val="single" w:sz="6" w:space="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:space="4" w:color="000000"/><w:right w:val="single" w:sz="6" w:space="6" w:color="000000"/></w:pBdr>';
-    const q={bdr:box,left:em*0.4,line:Math.round(em*c.lh*1.3)};
+    const q={bdr:box,left:em*0.4,line:Math.round(em*FIT.lh*1.3)};
     b+=para(run(ev+' 参加承諾書',true),Object.assign({jc:'center'},q));
     b+=para(run(dd?`令和${dd.getFullYear()-2018}年${dd.getMonth()+1}月　　日`:'令和　年　月　日'),q);
     b+=para(run(evWord()+'に参加することを保護者として'),q);
@@ -853,14 +836,13 @@ function saveFile(){
 $('#file').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.cfg||!o.times)throw 0;S=o;renderEditor();renderSheet();save()}catch(_){alert('読み込めないファイルです')}};
+  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.cfg||!o.times)throw 0;S=o;normalize();renderEditor();renderSheet();save()}catch(_){alert('読み込めないファイルです')}};
   r.readAsText(f);e.target.value='';
 };
 $('#bPrint').onclick=()=>{
-  if(pages>2&&!confirm(`現在${pages}ページあります（A4で1枚または裏表＝2ページまで）。このまま続けますか？`))return;
-  if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)askPrint();else printNow();
+  if(pages>1&&!confirm('A4 1枚に収まっていません。このまま印刷しますか？'))return;
+  printNow();
 };
-$('#bFit').onclick=fit;
 document.querySelector('.tabs').addEventListener('click',e=>{
   const b=e.target.closest('button[data-tab]');if(!b)return;
   document.body.className='tab-'+b.dataset.tab;measure();window.scrollTo(0,0);
@@ -868,223 +850,154 @@ document.querySelector('.tabs').addEventListener('click',e=>{
 window.addEventListener('resize',measure);
 window.addEventListener('orientationchange',()=>setTimeout(measure,200));
 if(window.ResizeObserver)new ResizeObserver(()=>measure()).observe($('#pv'));
-window.addEventListener('beforeprint',measure);
-renderEditor();renderSheet();
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
+window.addEventListener('beforeprint',()=>{setVars()});
 
-/* ---------- 端末間の引き継ぎ（リンク／コード） ---------- */
-async function packState(){
-  const j=JSON.stringify(S),b=new TextEncoder().encode(j);
-  let bytes=b,pre='r';
-  if(window.CompressionStream){const cs=new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw')));bytes=new Uint8Array(await cs.arrayBuffer());pre='z'}
-  let bin='';bytes.forEach(c=>bin+=String.fromCharCode(c));
-  return pre+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+/* ---------- 印刷（スマホ・タブレットは印刷画面の「PDFに保存」でPDFにもできる） ---------- */
+function printNow(){
+  document.body.className='tab-pv';setVars();measure();
+  const t0=document.title;document.title=fileBase();
+  const back=()=>{document.title=t0;window.removeEventListener('afterprint',back)};
+  window.addEventListener('afterprint',back);
+  if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)toast('印刷画面の「プリンタ」を「PDFに保存」にするとPDFで保存できます',6000);
+  setTimeout(()=>window.print(),400);
 }
-async function unpackState(code){
-  code=String(code).trim();const pre=code[0];let t=code.slice(1).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';
-  const bin=atob(t),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
-  let out=bytes;
-  if(pre==='z'){out=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
-  const o=JSON.parse(new TextDecoder().decode(out));if(!o.cfg||!o.times)throw 0;return o;
-}
-async function handoff(){
-  try{
-    const code=await packState();
-    const web=/^https?:/.test(location.protocol);
-    const text=web?location.href.split('#')[0]+'#d='+code:code;
-    if(navigator.share){try{await navigator.share({title:'引率計画プリント（作成途中）',text});return}catch(e){if(e&&e.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(text);alert(web?'リンクをコピーしました。LINEやメールの「自分宛て」に貼り付けて送り、別の端末で開いてください。':'引き継ぎコードをコピーしました。LINEやメールの「自分宛て」に貼り付けて送り、別の端末のアプリで「送られた内容を取り込む」に貼り付けてください。')}
-    catch(e){prompt('これをコピーして別の端末へ送ってください',text)}
-  }catch(e){alert('作成できませんでした。「保存」でファイルに書き出してください')}
-}
-async function takeover(){
-  const v=prompt('送られたコード（またはリンク）を貼り付けてください');if(!v)return;
-  if(syApplyCode(v))return;
-  try{const m=v.match(/#d=([^\s]+)/);const o=await unpackState(m?m[1]:v);
-    if(!confirm('いまの内容を、送られた内容で置き換えます。よろしいですか？'))return;
-    localStorage.setItem(KEY,JSON.stringify(o));location.hash='';location.reload()}
-  catch(e){alert('読み込めないコードです')}
-}
-(async function(){const m=location.hash.match(/^#d=(.+)$/);if(!m)return;
-  try{const o=await unpackState(m[1]);history.replaceState(null,'',location.pathname+location.search);
-    if(confirm('他の端末から送られた作成途中の内容を開きます。いまの内容は置き換わります。よろしいですか？')){localStorage.setItem(KEY,JSON.stringify(o));location.reload()}}
-  catch(e){}})();
 
-/* ---------- クラウド自動同期（端末内で暗号化してから保存） ---------- */
-const _re0=renderEditor;renderEditor=function(){_re0.apply(this,arguments);if(typeof syRender==='function')syRender()};
-const SKEY='enseiSync';
-let SY={url:'',code:'',pw:'',on:false,lastT:0};
-try{SY=Object.assign(SY,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
-let syTimer=null,syBusy=false,syDirtyFlag=false,_key=null,_keyId='';
+/* ---------- GitHub 同期（端末内で暗号化してから、自分の非公開リポジトリに保存） ---------- */
+const SKEY='enseiSync',SFILE='plan.json';
+let SY={repo:'',token:'',pw:'',on:false,sha:'',api:'https://api.github.com'};
+try{Object.assign(SY,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
+let syTimer=0,syBusy=false,syDirty=false,syVer=0,_key=null,_kid='';
 const syStore=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
-const syUrl=()=>SY.url.replace(/\/+$/,'')+'/plans/'+encodeURIComponent(SY.code)+'.json';
-function syShow(t,cls){const e=$('#syncst');if(!e)return;e.style.display=SY.on?'':'none';e.textContent=t;e.dataset.c=cls||''}
-function newCode(){const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')}
+const syApi=()=>`${SY.api}/repos/${SY.repo}/contents/${SFILE}`;
+const syHead=x=>Object.assign({Authorization:'Bearer '+SY.token,Accept:'application/vnd.github+json'},x);
+let syLast='';
+function syShow(t,ng){
+  const short=t.split('→')[0].trim();syLast=ng?t:'';
+  const e=$('#syncst');if(e){e.style.display=SY.on?'':'none';e.textContent=short;e.className='status'+(ng?' ng':'')}
+  const m=$('#syerr');if(m){m.textContent=syLast;m.style.display=syLast?'':'none'}
+}
 const b64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function getKey(){
-  const id=SY.pw+'|'+SY.code;if(_key&&_keyId===id)return _key;
+  if(!(window.crypto&&crypto.subtle)){const e=new Error('nocrypto');e.nocrypto=1;throw e}
+  const id=SY.pw+'|'+SY.repo.toLowerCase();if(_key&&_kid===id)return _key;
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(SY.pw),'PBKDF2',false,['deriveKey']);
-  _key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('ensei:'+SY.code),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-  _keyId=id;return _key}
-async function encState(){const iv=crypto.getRandomValues(new Uint8Array(12));
+  _key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('ensei:'+SY.repo.toLowerCase()),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  _kid=id;return _key;
+}
+async function encState(){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
   const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await getKey(),new TextEncoder().encode(JSON.stringify(S)));
-  return{v:2,iv:b64(iv),c:b64(new Uint8Array(c))}}
-async function decState(j){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv)},await getKey(),unb64(j.c));return JSON.parse(new TextDecoder().decode(p))}
-window.syncDirty=function(){if(!SY.on||window._syApplying)return;syDirtyFlag=true;syShow('☁ 保存待ち','w');clearTimeout(syTimer);syTimer=setTimeout(syPush,1500)};
+  return{v:2,t:Date.now(),iv:b64(iv),c:b64(new Uint8Array(c))};
+}
+async function decState(j){
+  const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv)},await getKey(),unb64(j.c));
+  return JSON.parse(new TextDecoder().decode(p));
+}
+async function syGet(){
+  const r=await fetch(syApi(),{headers:syHead(),cache:'no-store'});
+  if(r.status===404)return null;
+  if(!r.ok){const e=new Error(r.status);e.status=r.status;throw e}
+  const j=await r.json();
+  return{sha:j.sha,data:JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\s/g,''))))};
+}
+function syErr(e){
+  const c=e&&e.status;
+  if(c===401)return'トークンが無効です。→ GitHubで新しいトークンを作り、「同期をやめる」→設定し直してください';
+  if(c===403)return'権限が足りないか、通信が多すぎます。→ 数分待っても直らなければ、トークンの「コンテンツ」を「読み取りと書き込み」にして作り直してください';
+  if(c===404)return'保存先が見つかりません。→ リポジトリ名の綴りと、トークンの対象に ensei-data を選んだかを確認してください';
+  if(e&&e.nocrypto)return'この画面では暗号化が使えません。→ https:// で始まるアドレス（GitHub Pages）から開いてください';
+  return'通信できません。→ 電波・Wi-Fiを確認してください。つながると自動で再送します';
+}
+window.syncDirty=function(){            // save() から呼ばれる：変更があれば少し待って送信
+  if(!SY.on)return;
+  syDirty=true;syVer++;syShow('☁ 保存待ち');clearTimeout(syTimer);syTimer=setTimeout(syPush,1500);
+};
 async function syPush(){
-  if(!SY.on||syBusy)return;
-  if(!SY.pw){syShow('☁ 暗号パスワード未設定','ng');return}
-  syBusy=true;
-  try{const t=Date.now();const body=Object.assign({t},await encState());
-    const r=await fetch(syUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!r.ok)throw new Error(r.status);SY.lastT=t;syStore();syDirtyFlag=false;syShow('☁ 同期済み（暗号化）','ok')}
-  catch(e){syShow('☁ 未送信（通信不可）','ng');clearTimeout(syTimer);syTimer=setTimeout(syPush,15000)}
-  syBusy=false}
-async function syPull(force){
-  if(!SY.on||syBusy||(syDirtyFlag&&!force))return;
-  if(!SY.pw){syShow('☁ 暗号パスワード未設定','ng');return}
-  try{const r=await fetch(syUrl());if(!r.ok)throw new Error(r.status);const j=await r.json();
-    if(!j||(!j.c&&!j.d)){if(force)await syPush();return}
-    if(j.t>SY.lastT||force){
-      let st;
-      if(j.c){try{st=await decState(j)}catch(e){syShow('☁ パスワードが違います','ng');if(force)alert('暗号パスワードが違います。「🔑 パスワードを入れ直す」で、最初に決めたパスワードを入れてください');return}}
-      else st=j.d;
-      window._syApplying=true;S=st;SY.lastT=j.t;syStore();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-      renderEditor();renderSheet();window._syApplying=false}
-    syShow('☁ 同期済み（暗号化）','ok')}
-  catch(e){syShow('☁ オフライン','ng')}}
-function syRender(){
-  const b=$('#syncbox');if(!b)return;
-  b.innerHTML=SY.on
-   ?`<div class="hint">同期：ON（内容は暗号化して保存）<br>同期コード <b>${esc(SY.code)}</b></div>
-     <div class="chips"><button class="chip" data-a="syLink">📤 他の端末の設定リンクを送る</button><button class="chip" data-a="syNow">今すぐ同期</button><button class="chip" data-a="syPw">🔑 パスワードを入れ直す</button><button class="chip" data-a="syOff">同期をやめる</button></div>`
-   :`<div class="hint">はじめに1回だけ設定します。「保存先のURL」は、セットアップ手順で作ったものです。<br>「暗号パスワード」は、保存する内容を暗号にする鍵です。この端末にだけ保存され、サーバーには送られません。<b>忘れると復元できません。</b>他の端末でも同じものを入れます。</div>
-     <input type="text" id="syurl" placeholder="保存先のURL　https://〇〇-default-rtdb.firebaseio.com" value="${esc(SY.url)}">
-     <input type="password" id="syph" placeholder="暗号パスワード（6文字以上）" autocomplete="off" style="margin-top:6px">
-     <div class="chips"><button class="chip" data-a="syOn">☁ 同期をはじめる（新しく作る）</button><button class="chip" data-a="syJoin">同期コードで参加する</button></div>`;
-  syShow(SY.on?'☁ 同期済み':'',SY.on?'ok':'')}
-function syReadForm(){
-  const u=($('#syurl')?$('#syurl').value:'').trim(),pw=($('#syph')?$('#syph').value:'');
-  if(!/^https?:\/\/.+/.test(u)){alert('保存先のURLを入れてください');return null}
-  if(pw.length<6){alert('暗号パスワードは6文字以上で入れてください');return null}
-  return{u:u.replace(/\/+$/,''),pw}}
-async function syOn(){
-  const f=syReadForm();if(!f)return;
-  SY.url=f.u;SY.pw=f.pw;SY.code=newCode();SY.on=true;SY.lastT=0;_key=null;syStore();syRender();await syPush()}
-async function syJoin(){
-  const f=syReadForm();if(!f)return;
-  const c=(prompt('同期コードを入力してください（他の端末の画面に出ています）')||'').trim();if(!c)return;
-  if(!confirm('保存されている内容で、いまの内容を置き換えます。よろしいですか？'))return;
-  SY.url=f.u;SY.pw=f.pw;SY.code=c;SY.on=true;SY.lastT=0;_key=null;syStore();syRender();await syPull(true)}
-async function syLink(){
-  const web=/^https?:/.test(location.protocol);
-  const code='s1:'+btoa(unescape(encodeURIComponent(SY.url+'|'+SY.code))).replace(/=+$/,'');
-  const text=web?location.href.split('#')[0]+'#'+code:code;
-  if(navigator.share){try{await navigator.share({title:'引率計画プリント（同期設定）',text});return}catch(e){if(e&&e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);alert('コピーしました。自分宛てに送り、別の端末で開く（または「送られた内容を取り込む」に貼り付け）と、同期の設定が始まります。\n暗号パスワードは、その端末で入力します（リンクには入っていません）。')}catch(e){prompt('これをコピーして別の端末へ',text)}}
-function syApplyCode(v){
-  const m=String(v).match(/s1:([A-Za-z0-9+\/]+)/);if(!m)return false;
-  try{const [u,c]=decodeURIComponent(escape(atob(m[1]))).split('|');if(!u||!c)return false;
-    const pw=prompt('暗号パスワードを入力してください（最初に決めたもの）');if(!pw){return true}
-    SY.url=u;SY.code=c;SY.pw=pw;SY.on=true;SY.lastT=0;_key=null;syStore();syRender();syPull(true);return true}catch(e){return false}}
-(function(){
-  const h=location.hash;if(/^#s1:/.test(h)){history.replaceState(null,'',location.pathname+location.search);
-    if(confirm('同期を始めます。いまの内容は、保存されている内容で置き換わります。よろしいですか？'))syApplyCode(h.slice(1))}
-  syRender();
-  if(SY.on){syPull(false);setInterval(()=>syPull(false),15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syPull(false)});window.addEventListener('online',()=>{syDirtyFlag?syPush():syPull(false)})}
-})();
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a^=sy]');if(!b)return;const a=b.dataset.a;
-  if(a==='syOn')syOn();else if(a==='syJoin')syJoin();else if(a==='syLink')syLink();else if(a==='syNow')(syDirtyFlag?syPush():syPull(true));
-  else if(a==='syPw'){const pw=prompt('暗号パスワードを入力してください');if(pw){SY.pw=pw;_key=null;syStore();syPull(true)}}
-  else if(a==='syOff'){if(confirm('この端末の同期をやめます（保存された内容は残ります）。')){SY.on=false;SY.pw='';syStore();syRender()}}});
+  if(!SY.on)return;
+  if(syBusy){clearTimeout(syTimer);syTimer=setTimeout(syPush,800);return}
+  syBusy=true;const v=syVer;
+  try{
+    const body={message:'sync',content:btoa(JSON.stringify(await encState()))};
+    if(SY.sha)body.sha=SY.sha;
+    const put=()=>fetch(syApi(),{method:'PUT',headers:syHead({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+    let r=await put();
+    if(r.status===409||r.status===422){     // 他の端末が先に保存していた：最新の版を確認して、この端末の内容で上書き
+      const g=await syGet();if(g)body.sha=g.sha;else delete body.sha;r=await put();
+    }
+    if(!r.ok){const e=new Error(r.status);e.status=r.status;throw e}
+    SY.sha=(await r.json()).content.sha;syStore();
+    if(v===syVer){syDirty=false;syShow('☁ 同期済み')}else{clearTimeout(syTimer);syTimer=setTimeout(syPush,300)}
+  }catch(e){syShow('☁ 未送信：'+syErr(e),1);clearTimeout(syTimer);syTimer=setTimeout(syPush,20000)}
+  syBusy=false;
+}
+async function syPull(){
+  if(!SY.on||syBusy||syDirty)return;
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;   // 入力中は触らない
+  try{
+    const g=await syGet();
+    if(!g){syShow('☁ 同期済み');return}
+    if(g.sha!==SY.sha){
+      let st;try{st=await decState(g.data)}catch(e){syShow('☁ 暗号パスワードが違います',1);return}
+      S=st;normalize();SY.sha=g.sha;syStore();
+      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+      renderEditor();renderSheet();
+    }
+    syShow('☁ 同期済み');
+  }catch(e){syShow('☁ '+syErr(e),1)}
+}
+function syHtml(){
+  return SY.on
+   ?`<div class="hint">同期：ON　保存先 <b>${esc(SY.repo)}</b><br>内容は暗号化して保存されます。別の端末でも同じ設定をすると、数秒ごとに自動で反映されます。</div>
+     <div class="msg err" id="syerr" style="display:${syLast?'':'none'}">${esc(syLast)}</div>
+     <div class="chips"><button class="chip" data-a="syNow">今すぐ同期</button><button class="chip" data-a="syOff">この端末の同期をやめる</button></div>`
+   :`<div class="hint">はじめに1回だけ設定します（手順は説明書き）。他の端末でも、同じ3つを入れれば続きから使えます。</div>
+     <label class="f">保存先リポジトリ</label><input type="text" id="syrepo" placeholder="ユーザー名/ensei-data" value="${esc(SY.repo)}" autocapitalize="off" autocomplete="off">
+     <label class="f">アクセストークン</label><input type="password" id="sytok" placeholder="github_pat_…" autocomplete="off">
+     <label class="f">暗号パスワード（6文字以上・自分で決める）</label><input type="password" id="sypw" autocomplete="off">
+     <div class="chips" style="margin-top:8px"><button class="chip on" data-a="syOn">☁ 同期をはじめる</button></div><div class="msg" id="symsg"></div>
+     <details><summary>設定の手順・困ったとき</summary><div class="bodyc hint">
+      <b>1.</b> GitHubで「ensei-data」という<b>プライベート</b>のリポジトリを作る（READMEを追加にチェック）<br>
+      <b>2.</b> 設定→開発者設定→個人用アクセストークン→きめ細かいトークンで、<b>ensei-data だけ</b>を選び、権限「コンテンツ」を<b>読み取りと書き込み</b>にして作成。出てきた github_pat_… をコピー<br>
+      <b>3.</b> 上の3つを入れて「同期をはじめる」<br><br>
+      <b>赤い文字が出たとき</b>：文のあとの「→」に次にすることが書いてあります。<br>
+      <b>パスワードが違う</b>：最初に決めたものを入れ直す。忘れたら、ensei-data の plan.json を GitHub上で削除すると、同期を最初からやり直せます（保存済みデータは消えます）。<br>
+      <b>「保存待ち」のまま</b>：電波が戻ると自動で再送します。急ぐときは「ファイルに保存」でも残せます。
+     </div></details>`;
+}
+const symsg=(t,err)=>{const m=$('#symsg');if(m){m.textContent=t;m.className='msg'+(err?' err':'')}};
+async function syStart(){
+  const repo=($('#syrepo').value||'').trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,''),token=($('#sytok').value||'').trim(),pw=$('#sypw').value||'';
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){symsg('保存先は「ユーザー名/リポジトリ名」の形で入れてください。',1);return}
+  if(!token){symsg('アクセストークンを入れてください。',1);return}
+  if(pw.length<6){symsg('暗号パスワードは6文字以上にしてください。',1);return}
+  Object.assign(SY,{repo,token,pw,sha:'',on:false});_key=null;
+  symsg('確認中…');
+  try{
+    const r=await fetch(`${SY.api}/repos/${repo}`,{headers:syHead(),cache:'no-store'});
+    if(!r.ok){const e=new Error(r.status);e.status=r.status;throw e}
+    const g=await syGet();
+    if(g){
+      let st;try{st=await decState(g.data)}catch(e){symsg('暗号パスワードが違います（最初に決めたものを入れてください）。',1);return}
+      if(!confirm('保存されているデータがあります。この端末の内容を、保存されているデータに置き換えます。よろしいですか？'))return;
+      S=st;normalize();SY.sha=g.sha;SY.on=true;syStore();save();
+    }else{SY.on=true;syStore();syDirty=true;syVer++}
+    renderEditor();renderSheet();
+    if(!g)await syPush();else syShow('☁ 同期済み');
+  }catch(e){SY.on=false;symsg(syErr(e),1)}
+}
+function syStop(){if(!confirm('この端末の同期をやめます（保存先のデータは残ります）。'))return;SY.on=false;SY.token='';SY.pw='';SY.sha='';syStore();syShow('');renderEditor()}
+function syNow(){if(syDirty)syPush();else syPull()}
+syShow(SY.on?'☁ 確認中…':'');
+if(SY.on){
+  syPull();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syPull()});
+  window.addEventListener('online',()=>{syDirty?syPush():syPull()});
+}
+setInterval(syPull,10000);
+renderEditor();renderSheet();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{autoFit();measure()});
 
-/* ---------- PDFファイルの作成（アプリ内で作成→共有メニューで保存先アプリを選ぶ） ---------- */
-async function buildPdf(){
-  const sheet=$('#sheet'),content=$('#content'),mg=S.cfg.margin;
-  const pxmm=$('#probe').getBoundingClientRect().width/100;
-  const pageH=(297-2*mg)*pxmm,total=content.offsetHeight,cw=(210-2*mg)*pxmm;
-  const base=content.offsetTop;
-  const cr=content.getBoundingClientRect(),zs=cr.height/content.offsetHeight||1;
-  const ends=Array.from(content.querySelectorAll('div,p,h1')).map(c=>(c.getBoundingClientRect().bottom-cr.top)/zs).sort((a,b)=>a-b);
-  const cuts=[0];let st=0;
-  while(st+pageH<total-1){const b=ends.filter(x=>x<=st+pageH+0.5&&x>st+20).pop();st=b||(st+pageH);cuts.push(st)}
-  cuts.push(total);
-  // スタイルを集めて、本文だけを画像にする
-  let css='';for(const ss of document.styleSheets){try{for(const r of ss.cssRules)if(!/@media\s*print/.test(r.cssText.slice(0,20)))css+=r.cssText+'\n'}catch(e){}}
-  const cl=sheet.cloneNode(true);cl.id='sheet';cl.querySelectorAll('.brk').forEach(e=>e.remove());
-  cl.style.cssText=`width:${cw}px;padding:0;margin:0;min-height:0;box-shadow:none;transform:none;position:static;background:#fff`;
-  const rs=getComputedStyle(document.documentElement);
-  const wrap=document.createElement('div');wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
-  wrap.style.cssText=`--fs:${rs.getPropertyValue('--fs')};--lh:${rs.getPropertyValue('--lh')};--ff:${rs.getPropertyValue('--ff')};--mg:0mm;width:${cw}px;background:#fff`;
-  const stl=document.createElement('style');stl.textContent=css.replace(/<\/style/g,'');
-  wrap.appendChild(stl);wrap.appendChild(cl);
-  const H=Math.ceil(total)+4,W=Math.ceil(cw);
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">${new XMLSerializer().serializeToString(wrap)}</foreignObject></svg>`;
-  const img=new Image();
-  await new Promise((ok,ng)=>{img.onload=ok;img.onerror=()=>ng(new Error('img'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
-  const k=Math.min(1.8,Math.sqrt(8e6/(W*H)));       // 解像度（端末の上限に合わせる）
-  const big=document.createElement('canvas');big.width=Math.round(W*k);big.height=Math.round(H*k);
-  const bx=big.getContext('2d');bx.fillStyle='#fff';bx.fillRect(0,0,big.width,big.height);bx.drawImage(img,0,0,big.width,big.height);
-  const pw=Math.round(210*pxmm*k),ph=Math.round(297*pxmm*k),jp=[];
-  for(let i=0;i<cuts.length-1;i++){
-    const pc=document.createElement('canvas');pc.width=pw;pc.height=ph;const x=pc.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,pw,ph);
-    const h=(cuts[i+1]-cuts[i])*k;
-    x.drawImage(big,0,cuts[i]*k,big.width,h,mg*pxmm*k,mg*pxmm*k,big.width,h);
-    let d8;const bl=await new Promise(r=>{try{pc.toBlob(r,'image/jpeg',0.88)}catch(e){r(null)}});
-    if(bl)d8=new Uint8Array(await bl.arrayBuffer());
-    else{const b64=pc.toDataURL('image/jpeg',0.88).split(',')[1];d8=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))}
-    jp.push({w:pw,h:ph,d:d8});
-  }
-  // PDFの組み立て
-  const enc=new TextEncoder(),parts=[],off=[];let len=0;
-  const add=u=>{parts.push(u);len+=u.length};const T_=t=>add(enc.encode(t));
-  const obj=(n,fn)=>{off[n]=len;T_(`${n} 0 obj\n`);fn();T_('\nendobj\n')};
-  T_('%PDF-1.4\n');
-  const n=jp.length;const kids=jp.map((_,i)=>`${3+i*3} 0 R`).join(' ');
-  obj(1,()=>T_('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2,()=>T_(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
-  jp.forEach((j,i)=>{const pg=3+i*3,ct=pg+1,im=pg+2;
-    obj(pg,()=>T_(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
-    const cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
-    obj(ct,()=>T_(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-    obj(im,()=>{T_(`<< /Type /XObject /Subtype /Image /Width ${j.w} /Height ${j.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.d.length} >>\nstream\n`);add(j.d);T_('\nendstream')});
-  });
-  const xr=len,cnt=3+n*3;
-  T_(`xref\n0 ${cnt}\n0000000000 65535 f \n`);
-  for(let i=1;i<cnt;i++)T_(String(off[i]).padStart(10,'0')+' 00000 n \n');
-  T_(`trailer\n<< /Size ${cnt} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
-  return new Blob(parts,{type:'application/pdf'});
-}
-function printNow(){
-  document.body.className='tab-pv';measure();const _t=document.title;document.title=fileBase();
-  const back=()=>{document.title=_t;window.removeEventListener('afterprint',back)};window.addEventListener('afterprint',back);
-  setTimeout(()=>window.print(),300);
-}
-function askPrint(){
-  const old=$('#pdlg');if(old)old.remove();
-  const d=document.createElement('div');d.id='pdlg';
-  d.style.cssText='position:fixed;inset:0;z-index:100;background:#0008;display:flex;align-items:flex-end;justify-content:center;padding:0 0 env(safe-area-inset-bottom)';
-  d.innerHTML=`<div style="background:#fff;width:min(560px,100%);border-radius:16px 16px 0 0;padding:18px 16px 16px;box-shadow:0 -4px 20px #0005">
-   <div style="font-weight:700;font-size:17px;margin-bottom:4px">保存・印刷の方法を選んでください</div>
-   <div class="hint" style="margin-bottom:12px">ファイル名：${esc(fileBase())}.pdf</div>
-   <button class="pri" data-w="pdf" style="width:100%;text-align:left;padding:12px 14px;margin-bottom:10px;line-height:1.5"><b>📄 PDFにして保存する</b><br><span style="font-weight:400;font-size:13px">保存先のアプリ（ファイル・Googleドライブ・LINE・メールなど）を、次の画面で選びます</span></button>
-   <button data-w="print" style="width:100%;text-align:left;padding:12px 14px;margin-bottom:10px;line-height:1.5;background:#fff;color:#1f4e79;border:1px solid #1f4e79"><b>🖨 印刷画面を開く</b><br><span style="font-weight:400;font-size:13px">プリンターで印刷、または「PDFに保存」を選びます</span></button>
-   <button data-w="no" style="width:100%;background:#fff;color:#444;border:1px solid #bbb">やめる</button></div>`;
-  d.addEventListener('click',async e=>{
-    if(e.target===d){d.remove();return}
-    const w=e.target.closest('[data-w]');if(!w)return;const a=w.dataset.w;
-    if(a==='no'){d.remove();return}
-    if(a==='print'){d.remove();printNow();return}
-    const pb=d.querySelector('[data-w=pdf]');pb.disabled=true;pb.innerHTML='<b>PDFを作っています…（数秒かかります）</b>';
-    let done=false;
-    const fail=()=>{if(done)return;done=true;d.remove();toast('PDFを自動で作れなかったため、印刷画面を開きます。\n「PDFに保存」を選んでください',8000);setTimeout(printNow,600)};
-    const tm=setTimeout(fail,10000);
-    try{const b=await buildPdf();if(done)return;done=true;clearTimeout(tm);d.remove();await deliver(b,fileBase()+'.pdf','application/pdf')}
-    catch(err){clearTimeout(tm);fail()}
-  });
-  document.body.appendChild(d);
-}
 </script>
 </body>
 </html>
